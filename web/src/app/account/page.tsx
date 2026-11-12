@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useApp } from '@/context/AppContext';
 import { FootWidth } from '@/lib/types';
 import { AlertCircle, CheckCircle2, ShieldAlert, Loader2, LogOut, Upload, X, Image as ImageIcon, Sparkles } from 'lucide-react';
@@ -20,6 +20,25 @@ export default function AccountPage() {
   const [footWidth, setFootWidth] = useState<FootWidth>(profile?.footWidth || 'regular');
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileSuccess, setProfileSuccess] = useState(false);
+
+  // Sync state once user/profile hydrates or updates
+  useEffect(() => {
+    if (user?.fullName) {
+      setFullName(user.fullName);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    if (profile?.shoeSize) {
+      setShoeSize(profile.shoeSize);
+    }
+    if (profile?.budgetFrom && profile?.budgetTo) {
+      setBudgetString(`${profile.budgetFrom.toLocaleString()} to ${profile.budgetTo.toLocaleString()}`);
+    }
+    if (profile?.footWidth) {
+      setFootWidth(profile.footWidth);
+    }
+  }, [profile]);
 
   // Model Submission State
   const [subBrand, setSubBrand] = useState('');

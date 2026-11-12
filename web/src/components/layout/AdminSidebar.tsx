@@ -10,7 +10,7 @@ import { LayoutDashboard, Users, BookOpen, Clock, MessageSquare, Cpu, FileText, 
 export function AdminSidebar({ pendingCount }: { pendingCount?: number }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, logout, pendingModelCount } = useApp();
+  const { user, logout, pendingModelCount, isHydrated } = useApp();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   // Use live count from AppContext unless explicitly overridden
@@ -66,7 +66,7 @@ export function AdminSidebar({ pendingCount }: { pendingCount?: number }) {
               >
                 <div className="flex items-center gap-3">
                   <Icon className={`w-4 h-4 ${isActive ? 'text-[#34d399]' : 'text-[#64748b]'}`} />
-                  <span>{item.label}</span>
+                  <span suppressHydrationWarning>{item.label}</span>
                 </div>
               </Link>
             );
@@ -88,12 +88,15 @@ export function AdminSidebar({ pendingCount }: { pendingCount?: number }) {
 
         {/* Admin User Card */}
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-full bg-[#bc3e16] text-white flex items-center justify-center font-bold text-sm shrink-0">
-            A
+          <div
+            className="w-9 h-9 rounded-full bg-[#bc3e16] text-white flex items-center justify-center font-bold text-sm shrink-0"
+            suppressHydrationWarning
+          >
+            {isHydrated && user?.fullName ? user.fullName[0].toUpperCase() : 'A'}
           </div>
           <div className="min-w-0 flex-1">
-            <p className="font-semibold text-sm text-white truncate">
-              {user?.fullName || 'Admin User'}
+            <p className="font-semibold text-sm text-white truncate" suppressHydrationWarning>
+              {isHydrated && user?.fullName ? user.fullName : 'Admin User'}
             </p>
             <p className="text-xs text-[#94a3b8] truncate">
               Administrator

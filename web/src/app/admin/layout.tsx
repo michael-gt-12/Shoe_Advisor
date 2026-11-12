@@ -6,7 +6,15 @@ import { useApp } from '@/context/AppContext';
 import { ShieldAlert, LogIn, ArrowLeft } from 'lucide-react';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
-  const { user } = useApp();
+  const { user, isHydrated } = useApp();
+
+  if (!isHydrated) {
+    return (
+      <div className="min-h-[70vh] flex items-center justify-center p-4">
+        <div className="w-8 h-8 rounded-full border-2 border-[#10b981] border-t-transparent animate-spin" />
+      </div>
+    );
+  }
 
   if (!user || user.role !== 'admin') {
     return (

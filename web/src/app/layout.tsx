@@ -26,8 +26,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col bg-[#fbf9f5] text-[#111827]">
+    <html lang="en" suppressHydrationWarning className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
+      <body suppressHydrationWarning className="min-h-full flex flex-col bg-[#fbf9f5] text-[#111827]">
         <AppProvider>
           <Suspense fallback={<div className="min-h-screen bg-[#fbf9f5]" />}>
             <AppShell>{children}</AppShell>

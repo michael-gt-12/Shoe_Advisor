@@ -9,6 +9,7 @@ interface AppContextType {
   consultations: Consultation[];
   favorites: FavoriteItem[];
   isAdminMode: boolean;
+  isHydrated: boolean;
   setIsAdminMode: (admin: boolean) => void;
   setUser: (user: User | null) => void;
   pendingModelCount: number;
@@ -22,23 +23,51 @@ interface AppContextType {
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
+const DEFAULT_USER: User = {
+  id: 'u-1',
+  email: 'michael@example.com',
+  fullName: 'Michael Tekle',
+  role: 'user',
+  isVerified: true,
+  createdAt: '2026-10-15T09:00:00Z',
+};
+
+const DEFAULT_PROFILE: UserProfile = {
+  userId: 'u-1',
+  fullName: 'Michael Tekle',
+  shoeSize: '42',
+  budgetFrom: 1500,
+  budgetTo: 4000,
+  footWidth: 'regular',
+  archType: 'medium',
+  activities: ['Walking', 'Casual'],
+  preferredBrands: ['Nike', 'Adidas', 'Anbessa']
+};
+
 export function AppProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUserState] = useState<User | null>(() => {
-    if (typeof window !== 'undefined') {
-      try {
+  const [isHydrated, setIsHydrated] = useState(false);
+  const [user, setUserState] = useState<User | null>(DEFAULT_USER);
+  const [profile, setProfile] = useState<UserProfile | null>(DEFAULT_PROFILE);
+
+  // Load persisted user session from localStorage only after initial client mount
+  // to avoid SSR/client HTML hydration mismatches
+  useEffect(() => {
+    try {
+      if (typeof window !== 'undefined') {
         const stored = localStorage.getItem('shoe_advisor_user');
-        if (stored) return JSON.parse(stored);
-      } catch (e) {}
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          if (parsed && parsed.id) {
+            setUserState(parsed);
+          }
+        }
+      }
+    } catch (e) {
+      console.error('Failed to parse shoe_advisor_user from localStorage', e);
+    } finally {
+      setIsHydrated(true);
     }
-    return {
-      id: 'u-1',
-      email: 'michael@example.com',
-      fullName: 'Michael Tekle',
-      role: 'user',
-      isVerified: true,
-      createdAt: '2026-10-15T09:00:00Z',
-    };
-  });
+  }, []);
 
   const setUser = (newUser: User | null) => {
     setUserState(newUser);
@@ -52,18 +81,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       } catch (e) {}
     }
   };
-
-  const [profile, setProfile] = useState<UserProfile | null>({
-    userId: 'u-1',
-    fullName: 'Michael Tekle',
-    shoeSize: '42',
-    budgetFrom: 1500,
-    budgetTo: 4000,
-    footWidth: 'regular',
-    archType: 'medium',
-    activities: ['Walking', 'Casual'],
-    preferredBrands: ['Nike', 'Adidas', 'Anbessa']
-  });
 
   const [consultations, setConsultations] = useState<Consultation[]>([]);
   const [favorites, setFavorites] = useState<FavoriteItem[]>([]);
@@ -140,6 +157,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         consultations,
         favorites,
         isAdminMode,
+        isHydrated,
         setIsAdminMode,
         setUser,
         pendingModelCount,
