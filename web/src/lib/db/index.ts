@@ -1,5 +1,5 @@
-import { SqlDatabase } from './database';
-import { PostgresDatabase } from './postgres';
+import { SqlDatabase } from './database.ts';
+import { PostgresDatabase } from './postgres.ts';
 
 // Check if PostgreSQL / Supabase connection string is provided
 const connectionString =
@@ -21,3 +21,4 @@ function createDatabaseInstance() {
 
 export const db = globalForDb.appDb || createDatabaseInstance();
 if (process.env.NODE_ENV !== 'production') globalForDb.appDb = db;
+
