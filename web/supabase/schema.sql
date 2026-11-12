@@ -118,6 +118,10 @@ CREATE TABLE IF NOT EXISTS model_submissions (
     reference_price_etb INTEGER NOT NULL,
     status TEXT NOT NULL DEFAULT 'pending',
     admin_note TEXT,
+    image_url TEXT,
+    cloudinary_public_id TEXT,
+    description TEXT,
+    typical_activities JSONB DEFAULT '[]'::jsonb,
     submitted_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     reviewed_at TIMESTAMPTZ
 );
@@ -133,6 +137,9 @@ CREATE TABLE IF NOT EXISTS catalog_shoes (
     typical_activities JSONB NOT NULL DEFAULT '[]'::jsonb,
     build_quality_indicator TEXT NOT NULL,
     verified BOOLEAN NOT NULL DEFAULT TRUE,
+    image_url TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 

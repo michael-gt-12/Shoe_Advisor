@@ -164,6 +164,10 @@ export interface ShoeModelSubmission {
   referencePriceEtb: number;
   status: SubmissionStatus;
   adminNote?: string;
+  imageUrl?: string;
+  cloudinaryPublicId?: string;
+  description?: string;
+  typicalActivities?: string[];
   submittedAt: string;
   reviewedAt?: string;
 }

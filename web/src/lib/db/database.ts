@@ -17,7 +17,7 @@ import {
   UploadedPhoto,
   DimensionScore,
   PriceSourceInfo
-} from '../types';
+} from '../types.ts';
 
 // Ensure data directory exists
 const dataDir = path.join(process.cwd(), 'data');
@@ -146,6 +146,10 @@ sqlite.exec(`
     reference_price_etb INTEGER NOT NULL,
     status TEXT NOT NULL DEFAULT 'pending',
     admin_note TEXT,
+    image_url TEXT,
+    cloudinary_public_id TEXT,
+    description TEXT,
+    typical_activities TEXT DEFAULT '[]',
     submitted_at TEXT NOT NULL,
     reviewed_at TEXT,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
@@ -1080,12 +1084,25 @@ export class SqlDatabase {
       referencePriceEtb: r.reference_price_etb,
       status: r.status,
       adminNote: r.admin_note || undefined,
+      imageUrl: r.image_url || undefined,
+      cloudinaryPublicId: r.cloudinary_public_id || undefined,
+      description: r.description || undefined,
+      typicalActivities: r.typical_activities ? JSON.parse(r.typical_activities) : [],
       submittedAt: r.submitted_at,
       reviewedAt: r.reviewed_at || undefined
     }));
   }
 
-  createSubmission(userId: string, data: { brand: string; model: string; category?: string; referencePriceEtb?: number }): ShoeModelSubmission {
+  createSubmission(userId: string, data: {
+    brand: string;
+    model: string;
+    category?: string;
+    referencePriceEtb?: number;
+    imageUrl?: string;
+    cloudinaryPublicId?: string;
+    description?: string;
+    typicalActivities?: string[];
+  }): ShoeModelSubmission {
     const user = this.getUserById(userId);
     const id = `sub-${Date.now()}`;
     const now = new Date().toISOString();
@@ -1093,11 +1110,12 @@ export class SqlDatabase {
     const userEmail = user?.email || '';
     const category = data.category || 'Casual';
     const refPrice = data.referencePriceEtb || 3000;
+    const activities = data.typicalActivities ? JSON.stringify(data.typicalActivities) : JSON.stringify(['Daily wear']);
 
     sqlite.prepare(`
-      INSERT INTO model_submissions (id, user_id, user_name, user_email, brand, model, category, reference_price_etb, status, submitted_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)
-    `).run(id, userId, userName, userEmail, data.brand, data.model, category, refPrice, now);
+      INSERT INTO model_submissions (id, user_id, user_name, user_email, brand, model, category, reference_price_etb, status, image_url, cloudinary_public_id, description, typical_activities, submitted_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?)
+    `).run(id, userId, userName, userEmail, data.brand, data.model, category, refPrice, data.imageUrl || null, data.cloudinaryPublicId || null, data.description || null, activities, now);
 
     return {
       id,
@@ -1109,6 +1127,10 @@ export class SqlDatabase {
       category,
       referencePriceEtb: refPrice,
       status: 'pending',
+      imageUrl: data.imageUrl,
+      cloudinaryPublicId: data.cloudinaryPublicId,
+      description: data.description,
+      typicalActivities: data.typicalActivities || ['Daily wear'],
       submittedAt: now
     };
   }
@@ -1121,12 +1143,6 @@ export class SqlDatabase {
 
     sqlite.exec('BEGIN TRANSACTION;');
     try {
-      sqlite.prepare(`
-        UPDATE model_submissions
-        SET status = ?, admin_note = ?, reviewed_at = ?
-        WHERE id = ?
-      `).run(status, adminNote, now, id);
-
       // Audit Log insertion (FR-103)
       sqlite.prepare(`
         INSERT INTO admin_audit_logs (id, admin_id, admin_name, action, target_type, target_id, details, created_at)
@@ -1138,15 +1154,23 @@ export class SqlDatabase {
         status === 'approved' ? 'APPROVE_SHOE_MODEL' : 'REJECT_SHOE_MODEL',
         'ShoeModelSubmission',
         id,
-        `${status === 'approved' ? 'Approved' : 'Rejected'} ${sub.brand} ${sub.model} submitted by ${sub.user_name}. Note: ${adminNote || 'None'}`,
+        `${status === 'approved' ? 'Approved' : 'Rejected'} ${sub.brand} ${sub.model} submitted by ${sub.user_name}. ${status === 'rejected' ? 'Removed from database and storage.' : 'Added to AI catalog knowledge base.'} Note: ${adminNote || 'None'}`,
         now
       );
 
       // If approved, insert into trusted verified catalog (FR-092)
       if (status === 'approved') {
         sqlite.prepare(`
-          INSERT INTO catalog_shoes (id, brand, model, category, reference_price_min, reference_price_max, typical_activities, build_quality_indicator, verified, created_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+          UPDATE model_submissions
+          SET status = ?, admin_note = ?, reviewed_at = ?
+          WHERE id = ?
+        `).run(status, adminNote, now, id);
+
+        const activities = sub.typical_activities ? JSON.parse(sub.typical_activities) : ['Daily wear'];
+
+        sqlite.prepare(`
+          INSERT INTO catalog_shoes (id, brand, model, category, reference_price_min, reference_price_max, typical_activities, build_quality_indicator, verified, image_url, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
         `).run(
           `cat-${Date.now()}`,
           sub.brand,
@@ -1154,14 +1178,37 @@ export class SqlDatabase {
           sub.category,
           Math.round(sub.reference_price_etb * 0.9),
           Math.round(sub.reference_price_etb * 1.15),
-          JSON.stringify(['Daily wear']),
-          'Verified user submission record',
+          JSON.stringify(activities),
+          sub.description || 'Verified user submission record',
+          sub.image_url || null,
           now
         );
-      }
 
-      sqlite.exec('COMMIT;');
-      return this.getSubmissions().find(s => s.id === id);
+        sqlite.exec('COMMIT;');
+        return this.getSubmissions().find(s => s.id === id);
+      } else {
+        // If rejected, remove from database to save storage
+        sqlite.prepare('DELETE FROM model_submissions WHERE id = ?').run(id);
+        sqlite.exec('COMMIT;');
+
+        return {
+          id: sub.id,
+          userId: sub.user_id,
+          userName: sub.user_name,
+          userEmail: sub.user_email,
+          brand: sub.brand,
+          model: sub.model,
+          category: sub.category,
+          referencePriceEtb: sub.reference_price_etb,
+          status: 'rejected',
+          adminNote,
+          imageUrl: sub.image_url,
+          cloudinaryPublicId: sub.cloudinary_public_id,
+          description: sub.description,
+          submittedAt: sub.submitted_at,
+          reviewedAt: now
+        };
+      }
     } catch (e) {
       sqlite.exec('ROLLBACK;');
       throw e;

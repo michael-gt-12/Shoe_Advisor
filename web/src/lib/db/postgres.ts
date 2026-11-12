@@ -14,7 +14,7 @@ import {
   UploadedPhoto,
   DimensionScore,
   PriceSourceInfo
-} from '../types';
+} from '../types.ts';
 
 export class PostgresDatabase {
   private pool: Pool;
@@ -147,6 +147,10 @@ export class PostgresDatabase {
           reference_price_etb INTEGER NOT NULL,
           status TEXT NOT NULL DEFAULT 'pending',
           admin_note TEXT,
+          image_url TEXT,
+          cloudinary_public_id TEXT,
+          description TEXT,
+          typical_activities JSONB DEFAULT '[]'::jsonb,
           submitted_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
           reviewed_at TIMESTAMPTZ
         );
@@ -686,12 +690,25 @@ export class PostgresDatabase {
       referencePriceEtb: r.reference_price_etb,
       status: r.status,
       adminNote: r.admin_note || undefined,
+      imageUrl: r.image_url || undefined,
+      cloudinaryPublicId: r.cloudinary_public_id || undefined,
+      description: r.description || undefined,
+      typicalActivities: r.typical_activities || [],
       submittedAt: r.submitted_at.toISOString(),
       reviewedAt: r.reviewed_at ? r.reviewed_at.toISOString() : undefined
     }));
   }
 
-  async createSubmission(userId: string, data: { brand: string; model: string; category?: string; referencePriceEtb?: number }): Promise<ShoeModelSubmission> {
+  async createSubmission(userId: string, data: {
+    brand: string;
+    model: string;
+    category?: string;
+    referencePriceEtb?: number;
+    imageUrl?: string;
+    cloudinaryPublicId?: string;
+    description?: string;
+    typicalActivities?: string[];
+  }): Promise<ShoeModelSubmission> {
     await this.initSchema();
     const user = await this.getUserById(userId);
     const id = `sub-${Date.now()}`;
@@ -699,11 +716,12 @@ export class PostgresDatabase {
     const userEmail = user?.email || '';
     const category = data.category || 'Casual';
     const refPrice = data.referencePriceEtb || 3000;
+    const activities = data.typicalActivities ? JSON.stringify(data.typicalActivities) : JSON.stringify(['Daily wear']);
 
     await this.pool.query(
-      `INSERT INTO model_submissions (id, user_id, user_name, user_email, brand, model, category, reference_price_etb, status, submitted_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'pending', NOW())`,
-      [id, userId, userName, userEmail, data.brand, data.model, category, refPrice]
+      `INSERT INTO model_submissions (id, user_id, user_name, user_email, brand, model, category, reference_price_etb, status, image_url, cloudinary_public_id, description, typical_activities, submitted_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'pending', $9, $10, $11, $12::jsonb, NOW())`,
+      [id, userId, userName, userEmail, data.brand, data.model, category, refPrice, data.imageUrl || null, data.cloudinaryPublicId || null, data.description || null, activities]
     );
 
     const res = await this.pool.query('SELECT * FROM model_submissions WHERE id = $1', [id]);
@@ -718,6 +736,10 @@ export class PostgresDatabase {
       category: r.category,
       referencePriceEtb: r.reference_price_etb,
       status: r.status,
+      imageUrl: r.image_url || undefined,
+      cloudinaryPublicId: r.cloudinary_public_id || undefined,
+      description: r.description || undefined,
+      typicalActivities: r.typical_activities || [],
       submittedAt: r.submitted_at.toISOString()
     };
   }
@@ -733,11 +755,6 @@ export class PostgresDatabase {
       await client.query('BEGIN');
 
       await client.query(
-        'UPDATE model_submissions SET status = $1, admin_note = $2, reviewed_at = NOW() WHERE id = $3',
-        [status, adminNote, id]
-      );
-
-      await client.query(
         `INSERT INTO admin_audit_logs (id, admin_id, admin_name, action, target_type, target_id, details, created_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7, NOW())`,
         [
@@ -747,14 +764,23 @@ export class PostgresDatabase {
           status === 'approved' ? 'APPROVE_SHOE_MODEL' : 'REJECT_SHOE_MODEL',
           'ShoeModelSubmission',
           id,
-          `${status === 'approved' ? 'Approved' : 'Rejected'} ${sub.brand} ${sub.model} submitted by ${sub.user_name}. Note: ${adminNote || 'None'}`
+          `${status === 'approved' ? 'Approved' : 'Rejected'} ${sub.brand} ${sub.model} submitted by ${sub.user_name}. ${status === 'rejected' ? 'Removed from database and storage.' : 'Added to AI catalog knowledge base.'} Note: ${adminNote || 'None'}`
         ]
       );
 
       if (status === 'approved') {
         await client.query(
-          `INSERT INTO catalog_shoes (id, brand, model, category, reference_price_min, reference_price_max, typical_activities, build_quality_indicator, verified, created_at)
-           VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, TRUE, NOW())`,
+          'UPDATE model_submissions SET status = $1, admin_note = $2, reviewed_at = NOW() WHERE id = $3',
+          [status, adminNote, id]
+        );
+
+        const activities = sub.typical_activities && Array.isArray(sub.typical_activities) && sub.typical_activities.length > 0
+          ? sub.typical_activities
+          : ['Daily wear'];
+
+        await client.query(
+          `INSERT INTO catalog_shoes (id, brand, model, category, reference_price_min, reference_price_max, typical_activities, build_quality_indicator, verified, image_url, created_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, TRUE, $9, NOW())`,
           [
             `cat-${Date.now()}`,
             sub.brand,
@@ -762,15 +788,38 @@ export class PostgresDatabase {
             sub.category,
             Math.round(sub.reference_price_etb * 0.9),
             Math.round(sub.reference_price_etb * 1.15),
-            JSON.stringify(['Daily wear']),
-            'Verified user submission record'
+            JSON.stringify(activities),
+            sub.description || 'Verified user submission record',
+            sub.image_url || null
           ]
         );
-      }
 
-      await client.query('COMMIT');
-      const updated = await this.getSubmissions();
-      return updated.find(s => s.id === id);
+        await client.query('COMMIT');
+        const updated = await this.getSubmissions();
+        return updated.find(s => s.id === id);
+      } else {
+        // If rejected: remove from database to save storage as requested
+        await client.query('DELETE FROM model_submissions WHERE id = $1', [id]);
+        await client.query('COMMIT');
+
+        return {
+          id: sub.id,
+          userId: sub.user_id,
+          userName: sub.user_name,
+          userEmail: sub.user_email,
+          brand: sub.brand,
+          model: sub.model,
+          category: sub.category,
+          referencePriceEtb: sub.reference_price_etb,
+          status: 'rejected',
+          adminNote,
+          imageUrl: sub.image_url,
+          cloudinaryPublicId: sub.cloudinary_public_id,
+          description: sub.description,
+          submittedAt: sub.submitted_at.toISOString(),
+          reviewedAt: new Date().toISOString()
+        };
+      }
     } catch (e) {
       await client.query('ROLLBACK');
       throw e;
