@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server';
-import { db } from '@/lib/storage/mock-db';
+import { db } from '@/lib/db';
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const userId = searchParams.get('userId') || 'u-1';
-  const favorites = db.getFavorites(userId);
+  const favorites = await db.getFavorites(userId);
   return NextResponse.json({ favorites });
 }
 
@@ -17,7 +17,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'consultationId and title are required' }, { status: 400 });
     }
 
-    const favorite = db.addFavorite(userId, {
+    const favorite = await db.addFavorite(userId, {
       consultationId,
       recommendationId,
       evaluationId,
@@ -43,10 +43,9 @@ export async function DELETE(request: Request) {
       return NextResponse.json({ error: 'Favorite id is required' }, { status: 400 });
     }
 
-    const success = db.removeFavorite(id, userId);
+    const success = await db.removeFavorite(id, userId);
     return NextResponse.json({ success });
   } catch (err: any) {
     return NextResponse.json({ error: err.message || 'Failed to remove favorite' }, { status: 500 });
   }
 }
-

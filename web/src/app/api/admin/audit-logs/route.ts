@@ -1,8 +1,7 @@
 import { NextResponse } from 'next/server';
-import { db } from '@/lib/storage/mock-db';
+import { db } from '@/lib/db';
 
 export async function GET() {
-  const auditLogs = db.getAuditLogs();
+  const auditLogs = await db.getAuditLogs();
   return NextResponse.json({ auditLogs });
 }
-

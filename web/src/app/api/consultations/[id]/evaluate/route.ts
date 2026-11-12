@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { db } from '@/lib/storage/mock-db';
+import { db } from '@/lib/db';
 import { AIService } from '@/lib/services/ai-service';
 
 export async function POST(
@@ -19,9 +19,9 @@ export async function POST(
       return NextResponse.json({ error: 'Please upload at least one photo of the shoe' }, { status: 400 });
     }
 
-    let consultation = db.getConsultationById(id);
+    let consultation = await db.getConsultationById(id);
     if (!consultation) {
-      consultation = db.createConsultation('u-1', 'evaluation', `${brand} ${model}`);
+      consultation = await db.createConsultation('u-1', 'evaluation', `${brand} ${model}`);
     }
 
     const evaluation = await AIService.evaluateShoe({
@@ -34,7 +34,7 @@ export async function POST(
       photos
     });
 
-    db.saveEvaluation(evaluation);
+    await db.saveEvaluation(evaluation);
 
     return NextResponse.json({
       evaluation,
@@ -44,4 +44,3 @@ export async function POST(
     return NextResponse.json({ error: err.message || 'Evaluation failed' }, { status: 500 });
   }
 }
-

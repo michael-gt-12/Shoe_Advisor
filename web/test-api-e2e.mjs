@@ -6,16 +6,17 @@ import { EvaluationEngine } from './src/lib/services/evaluation-service.ts';
 console.log('--- Running Smart Shoe Advisor Core Integration Tests ---');
 
 // 1. Auth & Profile
-const testUser = db.createUser({
-  email: 'testuser@example.com',
+const testEmail = `test-${Date.now()}@example.com`;
+const testUser = await db.createUser({
+  email: testEmail,
   fullName: 'Test User',
   role: 'user',
   isVerified: true
 });
-assert.strictEqual(testUser.email, 'testuser@example.com');
+assert.strictEqual(testUser.email, testEmail);
 console.log('✓ User created:', testUser.id);
 
-const profile = db.updateProfile(testUser.id, {
+const profile = await db.updateProfile(testUser.id, {
   shoeSize: '43',
   budgetFrom: 2000,
   budgetTo: 5000,
@@ -27,7 +28,7 @@ assert.strictEqual(profile.footWidth, 'wide');
 console.log('✓ Profile updated with fit preferences:', profile.shoeSize, profile.footWidth);
 
 // 2. Discovery Consultation & AI processing
-const discoveryCons = db.createConsultation(testUser.id, 'discovery', 'Running shoes for weekend');
+const discoveryCons = await db.createConsultation(testUser.id, 'discovery', 'Running shoes for weekend');
 assert.strictEqual(discoveryCons.mode, 'discovery');
 console.log('✓ Discovery consultation initialized:', discoveryCons.id);
 
@@ -45,7 +46,7 @@ console.log('✓ AI Discovery context extracted:', aiDiscovery.contextState);
 console.log('✓ Recommendations generated:', aiDiscovery.recommendations.map(r => r.title));
 
 // 3. Evaluation Consultation & Scoring
-const evalCons = db.createConsultation(testUser.id, 'evaluation', 'Adidas Samba OG');
+const evalCons = await db.createConsultation(testUser.id, 'evaluation', 'Adidas Samba OG');
 const evalResult = await AIService.evaluateShoe({
   consultationId: evalCons.id,
   brand: 'Adidas',
@@ -60,22 +61,23 @@ const evalResult = await AIService.evaluateShoe({
   ]
 });
 
-db.saveEvaluation(evalResult);
+await db.saveEvaluation(evalResult);
 assert.strictEqual(evalResult.authenticityOutcome, 'Suspicious');
 console.log('✓ Evaluation score computed:', evalResult.fitQualityScore, 'Outcome:', evalResult.authenticityOutcome);
 
 // 4. Favorites Workflow
-const fav = db.addFavorite(testUser.id, {
+const fav = await db.addFavorite(testUser.id, {
   consultationId: discoveryCons.id,
   recommendationId: aiDiscovery.recommendations[0].id,
   title: aiDiscovery.recommendations[0].title,
   priceRange: `${aiDiscovery.recommendations[0].priceMin}–${aiDiscovery.recommendations[0].priceMax} ETB`
 });
-assert.strictEqual(db.getFavorites(testUser.id).length, 1);
+const userFavorites = await db.getFavorites(testUser.id);
+assert.strictEqual(userFavorites.length, 1);
 console.log('✓ Favorite added:', fav.title);
 
 // 5. Model Queue Submission & Admin Approval
-const sub = db.createSubmission(testUser.id, {
+const sub = await db.createSubmission(testUser.id, {
   brand: 'Tikur Abay',
   model: 'Highland Trail Pro',
   category: 'Boots',
@@ -84,32 +86,33 @@ const sub = db.createSubmission(testUser.id, {
 assert.strictEqual(sub.status, 'pending');
 console.log('✓ Model submitted to queue:', sub.brand, sub.model, 'Status:', sub.status);
 
-const adminUser = db.getUserById('u-admin');
-const reviewed = db.updateSubmissionStatus(sub.id, 'approved', 'Verified against manufacturer specifications', adminUser);
+const adminUser = await db.getUserById('u-admin');
+const reviewed = await db.updateSubmissionStatus(sub.id, 'approved', 'Verified against manufacturer specifications', adminUser);
 assert.strictEqual(reviewed.status, 'approved');
 console.log('✓ Model approved by admin. Status:', reviewed.status);
 
 // Verify audit log has the approval entry
-const auditLogs = db.getAuditLogs();
+const auditLogs = await db.getAuditLogs();
 const latestLog = auditLogs[0];
 assert.strictEqual(latestLog.action, 'APPROVE_SHOE_MODEL');
 console.log('✓ Audit log entry verified:', latestLog.action, '-', latestLog.details);
 
 // 6. User Controlled Immediate Deletion (FR-084, FR-085, UC-06)
-const deleteResult = db.deleteConsultation(evalCons.id, testUser.id);
+const deleteResult = await db.deleteConsultation(evalCons.id, testUser.id);
 assert.strictEqual(deleteResult, true);
-assert.strictEqual(db.getConsultationById(evalCons.id), undefined);
-assert.strictEqual(db.getEvaluation(evalCons.id), undefined);
+assert.strictEqual(await db.getConsultationById(evalCons.id), undefined);
+assert.strictEqual(await db.getEvaluation(evalCons.id), undefined);
 console.log('✓ Consultation deleted immediately and confirmed without orphaned records.');
 
 // 7. Full Personal Data Wipe
-const wipeResult = db.deleteAllUserData(testUser.id);
+const wipeResult = await db.deleteAllUserData(testUser.id);
 assert.strictEqual(wipeResult, true);
-assert.strictEqual(db.getConsultations(testUser.id).length, 0);
-assert.strictEqual(db.getFavorites(testUser.id).length, 0);
+const remainingCons = await db.getConsultations(testUser.id);
+assert.strictEqual(remainingCons.length, 0);
+const remainingFavs = await db.getFavorites(testUser.id);
+assert.strictEqual(remainingFavs.length, 0);
 console.log('✓ Complete user personal consultation and photo data wiped permanently.');
 
 console.log('\n========================================');
 console.log('ALL INTEGRATION & ACCEPTANCE TESTS PASSED!');
 console.log('========================================');
-

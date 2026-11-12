@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { db } from '@/lib/storage/mock-db';
+import { db } from '@/lib/db';
 
 export async function POST(request: Request) {
   try {
@@ -14,19 +14,19 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Password must be at least 8 characters' }, { status: 400 });
     }
 
-    const existing = db.getUserByEmail(email);
+    const existing = await db.getUserByEmail(email);
     if (existing) {
       return NextResponse.json({ error: 'An account with this email already exists' }, { status: 409 });
     }
 
-    const newUser = db.createUser({
+    const newUser = await db.createUser({
       email,
       fullName,
       role: 'user',
-      isVerified: true // Set verified for seamless onboarding demo
+      isVerified: true
     });
 
-    const profile = db.updateProfile(newUser.id, {
+    const profile = await db.updateProfile(newUser.id, {
       fullName,
     });
 
@@ -39,4 +39,3 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: err.message || 'Registration failed' }, { status: 500 });
   }
 }
-

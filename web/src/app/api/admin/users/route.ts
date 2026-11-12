@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
-import { db } from '@/lib/storage/mock-db';
+import { db } from '@/lib/db';
 
 export async function GET() {
-  const users = db.getUsers();
+  const users = await db.getUsers();
   return NextResponse.json({ users });
 }
 
@@ -11,7 +11,7 @@ export async function PATCH(request: Request) {
     const body = await request.json();
     const { userId, isVerified, role } = body;
 
-    const user = db.updateUser(userId, {
+    const user = await db.updateUser(userId, {
       ...(isVerified !== undefined && { isVerified }),
       ...(role && { role })
     });
@@ -21,4 +21,3 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: err.message || 'Failed to update user' }, { status: 500 });
   }
 }
-

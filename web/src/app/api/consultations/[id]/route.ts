@@ -1,19 +1,19 @@
 import { NextResponse } from 'next/server';
-import { db } from '@/lib/storage/mock-db';
+import { db } from '@/lib/db';
 
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  const consultation = db.getConsultationById(id);
+  const consultation = await db.getConsultationById(id);
 
   if (!consultation) {
     return NextResponse.json({ error: 'Consultation not found' }, { status: 404 });
   }
 
-  const messages = db.getMessages(id);
-  const evaluation = db.getEvaluation(id);
+  const messages = await db.getMessages(id);
+  const evaluation = await db.getEvaluation(id);
 
   return NextResponse.json({
     consultation,
@@ -30,7 +30,7 @@ export async function DELETE(
   const { searchParams } = new URL(request.url);
   const userId = searchParams.get('userId') || 'u-1';
 
-  const success = db.deleteConsultation(id, userId);
+  const success = await db.deleteConsultation(id, userId);
 
   if (!success) {
     return NextResponse.json(
@@ -39,10 +39,8 @@ export async function DELETE(
     );
   }
 
-  // FR-085: Confirms completion only after required database/asset deletion succeed
   return NextResponse.json({
     success: true,
     message: 'Consultation, uploaded photos, and related evaluation records deleted permanently.'
   });
 }
-

@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
-import { db } from '@/lib/storage/mock-db';
+import { db } from '@/lib/db';
 
 export async function GET() {
-  const submissions = db.getSubmissions();
+  const submissions = await db.getSubmissions();
   return NextResponse.json({ submissions });
 }
 
@@ -15,8 +15,8 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: 'Valid submission id and status (approved/rejected) required' }, { status: 400 });
     }
 
-    const admin = db.getUserById('u-admin')!;
-    const updated = db.updateSubmissionStatus(id, status, adminNote, admin);
+    const admin = await db.getUserById('u-admin');
+    const updated = await db.updateSubmissionStatus(id, status, adminNote, admin!);
 
     if (!updated) {
       return NextResponse.json({ error: 'Submission not found' }, { status: 404 });
@@ -31,4 +31,3 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: err.message || 'Failed to update submission' }, { status: 500 });
   }
 }
-

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { db } from '@/lib/storage/mock-db';
+import { db } from '@/lib/db';
 
 export async function POST(
   request: Request,
@@ -10,7 +10,7 @@ export async function POST(
     const body = await request.json();
     const { isHelpful, messageId, userId = 'u-1' } = body;
 
-    const fb = db.addFeedback({
+    const fb = await db.addFeedback({
       userId,
       consultationId: id,
       messageId,
@@ -22,4 +22,3 @@ export async function POST(
     return NextResponse.json({ error: err.message || 'Feedback recording failed' }, { status: 500 });
   }
 }
-

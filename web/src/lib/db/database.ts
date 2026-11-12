@@ -1274,3 +1274,4 @@ export class SqlDatabase {
 const globalForDb = globalThis as unknown as { sqlDb?: SqlDatabase };
 export const db = globalForDb.sqlDb || new SqlDatabase();
 if (process.env.NODE_ENV !== 'production') globalForDb.sqlDb = db;
+

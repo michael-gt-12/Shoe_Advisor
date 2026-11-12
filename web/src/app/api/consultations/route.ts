@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server';
-import { db } from '@/lib/storage/mock-db';
+import { db } from '@/lib/db';
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const userId = searchParams.get('userId') || 'u-1';
-  const consultations = db.getConsultations(userId);
+  const consultations = await db.getConsultations(userId);
   return NextResponse.json({ consultations });
 }
 
@@ -13,13 +13,12 @@ export async function POST(request: Request) {
     const body = await request.json();
     const { userId = 'u-1', mode = 'discovery', title } = body;
 
-    const consultation = db.createConsultation(userId, mode, title);
+    const consultation = await db.createConsultation(userId, mode, title);
 
-    // If it's a discovery consultation, initialize with helpful assistant greeting if requested
     if (mode === 'discovery') {
-      const user = db.getUserById(userId);
-      const profile = db.getProfile(userId);
-      db.addMessage(consultation.id, {
+      const user = await db.getUserById(userId);
+      const profile = await db.getProfile(userId);
+      await db.addMessage(consultation.id, {
         sender: 'assistant',
         content: `Hi ${user?.fullName.split(' ')[0] || 'there'}! I'm your Smart Shoe Advisor. Tell me what kind of shoes you're looking for, what you'll use them for, and your budget in Ethiopian Birr (ETB).`,
         contextState: {
@@ -36,4 +35,3 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: err.message || 'Failed to create consultation' }, { status: 500 });
   }
 }
-

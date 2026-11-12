@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server';
-import { db } from '@/lib/storage/mock-db';
+import { db } from '@/lib/db';
 
 export async function POST(request: Request) {
   try {
     const body = await request.json();
     const { userId = 'u-1' } = body;
 
-    const success = db.deleteAllUserData(userId);
+    const success = await db.deleteAllUserData(userId);
 
     return NextResponse.json({
       success,
@@ -16,4 +16,3 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: err.message || 'Data wipe failed' }, { status: 500 });
   }
 }
-

@@ -40,6 +40,28 @@
 
 ---
 
+## 🗄️ Database & Supabase Deployment
+
+The application features full **PostgreSQL** support designed for **Supabase**:
+
+### 1. Supabase Schema
+The complete schema and seed script is provided in [`web/supabase/schema.sql`](file:///c:/Users/Michael/Documents/Projects/shoe%20Advisor/web/supabase/schema.sql). You can open your Supabase project dashboard, navigate to the **SQL Editor**, paste the script, and click **Run**.
+
+### 2. Environment Configuration
+Add your Supabase database connection string to `web/.env.local` (or in Vercel project environment variables):
+
+```env
+# Supabase PostgreSQL Connection String (Transaction Pooler or Direct)
+DATABASE_URL="postgresql://postgres:[PASSWORD]@db.[PROJECT-REF].supabase.co:5432/postgres"
+
+# Optional Google Gemini API key
+GEMINI_API_KEY=""
+```
+
+*(Note: When `DATABASE_URL` is configured, the application queries Supabase PostgreSQL directly over SSL. If `DATABASE_URL` is omitted during local development, the app seamlessly runs using the embedded local SQLite database so offline testing always works.)*
+
+---
+
 ## 🏗️ Architecture & Technology Stack
 
 The project is structured as a **modular monolith** built for high maintainability, future React Native mobile reusability, and direct Vercel deployment:
@@ -51,6 +73,8 @@ shoe Advisor/
 ├── Mobile app design.pdf               # Mobile application UI/UX designs (ready for mobile phase)
 ├── package.json                        # Monorepo root command orchestrator
 └── web/                                # Full-stack Next.js application
+    ├── supabase/
+    │   └── schema.sql                  # PostgreSQL Supabase schema & initial seed
     ├── src/
     │   ├── app/                        # Next.js App Router (pages & API route handlers)
     │   │   ├── (auth)                  # Auth & registration pages (Page 1)
@@ -66,11 +90,13 @@ shoe Advisor/
     │   ├── components/                 # UI components, sidebars, logos, and layouts
     │   ├── context/                    # React Context state management
     │   ├── lib/
+    │   │   ├── db/
+    │   │   │   ├── index.ts            # Unified Database selector (PostgreSQL / SQLite)
+    │   │   │   ├── postgres.ts         # PostgreSQL Supabase client & pooler
+    │   │   │   └── database.ts         # Local SQLite engine
     │   │   ├── services/
     │   │   │   ├── ai-service.ts       # Multimodal AI analysis & discovery
     │   │   │   └── evaluation-service.ts # Deterministic weighted evaluation engine
-    │   │   ├── storage/
-    │   │   │   └── mock-db.ts          # Repository layer seeded with demo data
     │   │   └── types.ts                # TypeScript domain models
     ├── test-scoring.mjs                # Unit tests for scoring & authenticity
     └── test-api-e2e.mjs                # Full integration & acceptance test suite
@@ -117,16 +143,3 @@ npm test
 ```bash
 npm run build
 ```
-
----
-
-## 🔑 Environment Configuration
-
-To enable live Google Gemini multimodal analysis in addition to the deterministic engine, add your key to `web/.env.local`:
-
-```env
-GEMINI_API_KEY=your_google_gemini_api_key_here
-```
-
-*(Note: When no API key is configured, the application automatically uses the built-in domain-aware reasoning engine, allowing complete end-to-end testing without external API dependencies.)*
-

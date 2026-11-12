@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { db } from '@/lib/storage/mock-db';
+import { db } from '@/lib/db';
 
 export async function POST(request: Request) {
   try {
@@ -7,32 +7,34 @@ export async function POST(request: Request) {
     const { email, password, isGoogle, isGuest } = body;
 
     if (isGuest) {
-      const guestUser = db.createUser({
+      const guestUser = await db.createUser({
         email: `guest-${Date.now()}@shoeadvisor.local`,
         fullName: 'Guest User',
         role: 'guest',
         isVerified: true
       });
+      const profile = await db.getProfile(guestUser.id);
       return NextResponse.json({
         user: guestUser,
-        profile: db.getProfile(guestUser.id),
+        profile,
         token: `guest-token-${guestUser.id}`
       });
     }
 
     if (isGoogle) {
-      let user = db.getUserByEmail(email || 'google.user@example.com');
+      let user = await db.getUserByEmail(email || 'google.user@example.com');
       if (!user) {
-        user = db.createUser({
+        user = await db.createUser({
           email: email || 'google.user@example.com',
           fullName: body.fullName || 'Google User',
           role: 'user',
           isVerified: true
         });
       }
+      const profile = await db.getProfile(user.id);
       return NextResponse.json({
         user,
-        profile: db.getProfile(user.id),
+        profile,
         token: `jwt-${user.id}`
       });
     }
@@ -41,13 +43,12 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Email and password are required' }, { status: 400 });
     }
 
-    let user = db.getUserByEmail(email);
+    let user = await db.getUserByEmail(email);
     if (!user) {
-      // For demo convenience, allow signing in as admin or creating user
       if (email.toLowerCase().includes('admin')) {
-        user = db.getUserById('u-admin');
+        user = await db.getUserById('u-admin');
       } else {
-        user = db.createUser({
+        user = await db.createUser({
           email,
           fullName: email.split('@')[0],
           role: 'user',
@@ -56,13 +57,14 @@ export async function POST(request: Request) {
       }
     }
 
+    const profile = await db.getProfile(user!.id);
+
     return NextResponse.json({
       user,
-      profile: db.getProfile(user!.id),
+      profile,
       token: `jwt-${user!.id}`
     });
   } catch (err: any) {
     return NextResponse.json({ error: err.message || 'Login failed' }, { status: 500 });
   }
 }
-

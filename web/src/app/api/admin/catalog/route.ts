@@ -1,8 +1,7 @@
 import { NextResponse } from 'next/server';
-import { db } from '@/lib/storage/mock-db';
+import { db } from '@/lib/db';
 
 export async function GET() {
-  const catalog = db.getCatalog();
+  const catalog = await db.getCatalog();
   return NextResponse.json({ catalog });
 }
-
