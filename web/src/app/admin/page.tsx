@@ -3,11 +3,13 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useApp } from '@/context/AppContext';
 import { AdminStats } from '@/lib/types';
 import { Users, MessageSquare, Cpu, AlertTriangle, ArrowRight, CheckCircle2, RefreshCw } from 'lucide-react';
 
 export default function AdminDashboardPage() {
   const router = useRouter();
+  const { pendingModelCount, refreshPendingCount } = useApp();
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -19,6 +21,7 @@ export default function AdminDashboardPage() {
         const data = await res.json();
         setStats(data.stats);
       }
+      await refreshPendingCount();
     } catch (e) {
       console.error(e);
     } finally {
@@ -29,6 +32,8 @@ export default function AdminDashboardPage() {
   useEffect(() => {
     fetchStats();
   }, []);
+
+  const displayPending = stats?.pendingModelCount !== undefined ? stats.pendingModelCount : pendingModelCount;
 
   return (
     <div className="space-y-8 pb-16 text-[#e2e8f0]">
@@ -185,7 +190,9 @@ export default function AdminDashboardPage() {
         <div>
           <h3 className="text-base font-bold text-white mb-2">Needs attention</h3>
           <div className="p-3.5 rounded-xl bg-[#292211] border border-[#52411e] text-[#fef08a] text-xs font-medium">
-            {stats?.pendingModelCount || 7} shoe models are waiting for review.
+            {displayPending === 0
+              ? 'All shoe model submissions have been reviewed. Queue is clean!'
+              : `${displayPending} shoe model${displayPending === 1 ? '' : 's'} waiting for review.`}
           </div>
         </div>
 

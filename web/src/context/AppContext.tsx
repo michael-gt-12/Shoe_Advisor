@@ -11,6 +11,9 @@ interface AppContextType {
   isAdminMode: boolean;
   setIsAdminMode: (admin: boolean) => void;
   setUser: (user: User | null) => void;
+  pendingModelCount: number;
+  setPendingModelCount: (count: number) => void;
+  refreshPendingCount: () => Promise<void>;
   refreshUserData: () => Promise<void>;
   refreshConsultations: () => Promise<void>;
   refreshFavorites: () => Promise<void>;
@@ -65,6 +68,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [consultations, setConsultations] = useState<Consultation[]>([]);
   const [favorites, setFavorites] = useState<FavoriteItem[]>([]);
   const [isAdminMode, setIsAdminMode] = useState<boolean>(false);
+  const [pendingModelCount, setPendingModelCount] = useState<number>(0);
+
+  const refreshPendingCount = async () => {
+    try {
+      const res = await fetch('/api/admin/submissions');
+      if (res.ok) {
+        const data = await res.json();
+        const pending = (data.submissions || []).filter((s: any) => s.status === 'pending').length;
+        setPendingModelCount(pending);
+      }
+    } catch (e) {
+      console.error('Failed to load pending submissions count', e);
+    }
+  };
 
   const refreshUserData = async () => {
     try {
@@ -112,6 +129,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     refreshConsultations();
     refreshFavorites();
+    refreshPendingCount();
   }, [user]);
 
   return (
@@ -124,6 +142,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         isAdminMode,
         setIsAdminMode,
         setUser,
+        pendingModelCount,
+        setPendingModelCount,
+        refreshPendingCount,
         refreshUserData,
         refreshConsultations,
         refreshFavorites,

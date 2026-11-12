@@ -7,17 +7,25 @@ import { ShoeLogo } from '../ui/ShoeLogo';
 import { useApp } from '@/context/AppContext';
 import { LayoutDashboard, Users, BookOpen, Clock, MessageSquare, Cpu, FileText, ArrowLeft, LogOut, Menu, X } from 'lucide-react';
 
-export function AdminSidebar({ pendingCount = 7 }: { pendingCount?: number }) {
+export function AdminSidebar({ pendingCount }: { pendingCount?: number }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, logout } = useApp();
+  const { user, logout, pendingModelCount } = useApp();
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  // Use live count from AppContext unless explicitly overridden
+  const activePending = pendingCount !== undefined ? pendingCount : pendingModelCount;
 
   const navItems = [
     { label: 'Dashboard', href: '/admin', icon: LayoutDashboard },
     { label: 'Users', href: '/admin/users', icon: Users },
     { label: 'Catalog', href: '/admin/catalog', icon: BookOpen },
-    { label: `Model queue (${pendingCount})`, href: '/admin/model-queue', icon: Clock, count: pendingCount },
+    {
+      label: activePending > 0 ? `Model queue (${activePending})` : 'Model queue',
+      href: '/admin/model-queue',
+      icon: Clock,
+      count: activePending
+    },
     { label: 'Feedback', href: '/admin/feedback', icon: MessageSquare },
     { label: 'AI usage', href: '/admin/ai-usage', icon: Cpu },
     { label: 'Audit log', href: '/admin/audit-log', icon: FileText },

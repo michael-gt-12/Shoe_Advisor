@@ -1,12 +1,15 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { useApp } from '@/context/AppContext';
 import { ShoeModelSubmission } from '@/lib/types';
-import { Check, X, AlertCircle, Clock, CheckCircle2, FileText, Loader2, Image as ImageIcon, Trash2 } from 'lucide-react';
+import { Check, X, AlertCircle, Clock, CheckCircle2, FileText, Loader2, Image as ImageIcon, Trash2, Filter } from 'lucide-react';
 import { ShoeSilhouette } from '@/components/ui/ShoeLogo';
 
 export default function AdminModelQueuePage() {
+  const { pendingModelCount, setPendingModelCount, refreshPendingCount } = useApp();
   const [submissions, setSubmissions] = useState<ShoeModelSubmission[]>([]);
+  const [filterMode, setFilterMode] = useState<'pending' | 'all'>('pending');
   const [selectedSub, setSelectedSub] = useState<ShoeModelSubmission | null>(null);
   const [adminNote, setAdminNote] = useState('');
   const [loading, setLoading] = useState(true);
@@ -19,9 +22,17 @@ export default function AdminModelQueuePage() {
       const res = await fetch('/api/admin/submissions');
       if (res.ok) {
         const data = await res.json();
-        setSubmissions(data.submissions || []);
-        if (data.submissions?.length > 0 && !selectedSub) {
-          setSelectedSub(data.submissions[0]);
+        const all: ShoeModelSubmission[] = data.submissions || [];
+        setSubmissions(all);
+
+        const pending = all.filter(s => s.status === 'pending');
+        setPendingModelCount(pending.length);
+
+        // Default selection to first pending submission if available
+        if (pending.length > 0) {
+          setSelectedSub(pending[0]);
+        } else if (all.length > 0 && !selectedSub) {
+          setSelectedSub(all[0]);
         }
       }
     } catch (e) {
@@ -34,6 +45,9 @@ export default function AdminModelQueuePage() {
   useEffect(() => {
     fetchSubmissions();
   }, []);
+
+  const pendingList = submissions.filter(s => s.status === 'pending');
+  const displayedSubmissions = filterMode === 'pending' ? pendingList : submissions;
 
   const handleDecision = async (status: 'approved' | 'rejected') => {
     if (!selectedSub) return;
@@ -54,19 +68,37 @@ export default function AdminModelQueuePage() {
       const data = await res.json();
       if (res.ok) {
         setAdminNote('');
+        let updatedList: ShoeModelSubmission[] = [];
+
         if (status === 'approved') {
           setActionMessage(`Approved ${selectedSub.brand} ${selectedSub.model}. Added to AI knowledge base & audit log.`);
-          setSubmissions(prev =>
-            prev.map(s => (s.id === selectedSub.id ? { ...s, status, adminNote, reviewedAt: new Date().toISOString() } : s))
+          updatedList = submissions.map(s =>
+            s.id === selectedSub.id
+              ? { ...s, status: 'approved', adminNote, reviewedAt: new Date().toISOString() }
+              : s
           );
-          setSelectedSub(prev => prev ? { ...prev, status, adminNote } : null);
         } else {
           // If rejected: user requested it be removed from database & Cloudinary
           setActionMessage(`Rejected ${selectedSub.brand} ${selectedSub.model}. Purged from database & Cloudinary storage.`);
-          const remaining = submissions.filter(s => s.id !== selectedSub.id);
-          setSubmissions(remaining);
-          setSelectedSub(remaining.length > 0 ? remaining[0] : null);
+          updatedList = submissions.filter(s => s.id !== selectedSub.id);
         }
+
+        setSubmissions(updatedList);
+
+        // Update pending count immediately in shared state
+        const remainingPending = updatedList.filter(s => s.status === 'pending');
+        setPendingModelCount(remainingPending.length);
+
+        // Select the next pending submission if available
+        if (remainingPending.length > 0) {
+          setSelectedSub(remainingPending[0]);
+        } else {
+          const nextInView = updatedList.find(s => s.id !== selectedSub.id);
+          setSelectedSub(nextInView || null);
+        }
+
+        // Background sync
+        refreshPendingCount();
       }
     } catch (e) {
       console.error(e);
@@ -78,13 +110,48 @@ export default function AdminModelQueuePage() {
   return (
     <div className="space-y-8 pb-16 text-[#e2e8f0]">
       {/* Header (Web design Page 11) */}
-      <div>
-        <h1 className="text-3xl font-extrabold text-white tracking-tight">
-          Model queue
-        </h1>
-        <p className="text-sm text-[#94a3b8] mt-1">
-          Review user-submitted shoe models with verified photos. Approved shoes become knowledge for the AI.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-extrabold text-white tracking-tight">
+            Model queue
+          </h1>
+          <p className="text-sm text-[#94a3b8] mt-1">
+            Review user-submitted shoe models with verified photos. Approved shoes become knowledge for the AI.
+          </p>
+        </div>
+
+        {/* Filter Toggle: Pending vs All */}
+        <div className="flex items-center gap-1.5 p-1 bg-[#12221f] rounded-2xl border border-[#1c3631] self-start sm:self-auto">
+          <button
+            type="button"
+            onClick={() => {
+              setFilterMode('pending');
+              if (pendingList.length > 0 && selectedSub?.status !== 'pending') {
+                setSelectedSub(pendingList[0]);
+              }
+            }}
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
+              filterMode === 'pending'
+                ? 'bg-[#0d473f] text-white shadow-xs'
+                : 'text-[#94a3b8] hover:text-white'
+            }`}
+          >
+            <Clock className="w-3.5 h-3.5" />
+            <span>Pending review ({pendingList.length})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setFilterMode('all')}
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
+              filterMode === 'all'
+                ? 'bg-[#0d473f] text-white shadow-xs'
+                : 'text-[#94a3b8] hover:text-white'
+            }`}
+          >
+            <span>All submissions ({submissions.length})</span>
+          </button>
+        </div>
       </div>
 
       {actionMessage && (
@@ -100,10 +167,12 @@ export default function AdminModelQueuePage() {
         <div className="bg-[#12221f] rounded-3xl p-6 sm:p-8 border border-[#1c3631] shadow-sm space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-base font-bold text-white">
-              Submissions ({submissions.length})
+              {filterMode === 'pending'
+                ? `Pending review (${pendingList.length})`
+                : `All submissions (${submissions.length})`}
             </h2>
             <span className="text-xs text-[#94a3b8]">
-              {submissions.filter(s => s.status === 'pending').length} pending
+              {pendingList.length === 1 ? '1 shoe pending' : `${pendingList.length} shoes pending`}
             </span>
           </div>
 
@@ -112,13 +181,24 @@ export default function AdminModelQueuePage() {
               <Loader2 className="w-4 h-4 animate-spin" />
               <span>Loading model queue...</span>
             </div>
-          ) : submissions.length === 0 ? (
-            <div className="py-12 text-center text-xs text-[#94a3b8]">
-              No shoe submissions currently in the queue.
+          ) : displayedSubmissions.length === 0 ? (
+            <div className="py-12 text-center text-xs text-[#94a3b8] space-y-2">
+              <CheckCircle2 className="w-8 h-8 text-[#34d399] mx-auto opacity-80" />
+              <p className="font-semibold text-white">All caught up!</p>
+              <p>No shoe models are currently waiting for review.</p>
+              {filterMode === 'pending' && submissions.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setFilterMode('all')}
+                  className="mt-2 text-[#34d399] hover:underline font-medium inline-block"
+                >
+                  View all past submissions ({submissions.length})
+                </button>
+              )}
             </div>
           ) : (
             <div className="space-y-2.5 max-h-[600px] overflow-y-auto pr-1">
-              {submissions.map((sub) => {
+              {displayedSubmissions.map((sub) => {
                 const isSelected = selectedSub?.id === sub.id;
 
                 return (
@@ -182,7 +262,13 @@ export default function AdminModelQueuePage() {
                   <h2 className="text-2xl font-bold text-white mb-1">
                     {selectedSub.brand} {selectedSub.model}
                   </h2>
-                  <div className="inline-block px-3 py-1 rounded-full text-xs font-semibold bg-[#2e230d] text-[#fde047] border border-[#533f14] mt-1">
+                  <div className={`inline-block px-3 py-1 rounded-full text-xs font-semibold border mt-1 ${
+                    selectedSub.status === 'pending'
+                      ? 'bg-[#2e230d] text-[#fde047] border-[#533f14]'
+                      : selectedSub.status === 'approved'
+                      ? 'bg-[#064e3b] text-[#6ee7b7] border-[#047857]'
+                      : 'bg-[#450a0a] text-[#fca5a5] border-[#7f1d1d]'
+                  }`}>
                     {selectedSub.status === 'pending' ? 'Unverified user submission' : `Status: ${selectedSub.status}`}
                   </div>
                 </div>
@@ -269,43 +355,54 @@ export default function AdminModelQueuePage() {
                 )}
               </div>
 
-              {/* Note input */}
-              <div>
-                <label className="block text-xs font-semibold text-[#94a3b8] mb-2">
-                  Decision note (logged to audit trail)
-                </label>
-                <input
-                  type="text"
-                  placeholder="Reason for approval or rejection note"
-                  value={adminNote}
-                  onChange={(e) => setAdminNote(e.target.value)}
-                  className="w-full px-4 py-3 rounded-xl bg-[#0d1916] border border-[#1f3b34] text-white text-sm outline-hidden focus:border-[#34d399] placeholder:text-[#64748b]"
-                />
-              </div>
+              {/* Note input & Action buttons (only if still pending) */}
+              {selectedSub.status === 'pending' ? (
+                <>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#94a3b8] mb-2">
+                      Decision note (logged to audit trail)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Reason for approval or rejection note"
+                      value={adminNote}
+                      onChange={(e) => setAdminNote(e.target.value)}
+                      className="w-full px-4 py-3 rounded-xl bg-[#0d1916] border border-[#1f3b34] text-white text-sm outline-hidden focus:border-[#34d399] placeholder:text-[#64748b]"
+                    />
+                  </div>
 
-              {/* Approve & Reject Buttons */}
-              <div className="grid grid-cols-2 gap-4 pt-2">
-                <button
-                  type="button"
-                  onClick={() => handleDecision('approved')}
-                  disabled={actionLoading}
-                  className="py-3 px-4 rounded-xl text-white font-semibold text-xs transition-all hover:opacity-95 cursor-pointer shadow-xs text-center flex items-center justify-center gap-1.5"
-                  style={{ backgroundColor: '#0d473f' }}
-                >
-                  <Check className="w-4 h-4 stroke-[3]" />
-                  <span>Approve & Add to AI</span>
-                </button>
+                  {/* Approve & Reject Buttons */}
+                  <div className="grid grid-cols-2 gap-4 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => handleDecision('approved')}
+                      disabled={actionLoading}
+                      className="py-3 px-4 rounded-xl text-white font-semibold text-xs transition-all hover:opacity-95 cursor-pointer shadow-xs text-center flex items-center justify-center gap-1.5"
+                      style={{ backgroundColor: '#0d473f' }}
+                    >
+                      <Check className="w-4 h-4 stroke-[3]" />
+                      <span>Approve & Add to AI</span>
+                    </button>
 
-                <button
-                  type="button"
-                  onClick={() => handleDecision('rejected')}
-                  disabled={actionLoading}
-                  className="py-3 px-4 rounded-xl border border-[#ef4444]/60 text-[#fca5a5] font-semibold text-xs hover:bg-[#ef4444]/10 transition-colors cursor-pointer text-center flex items-center justify-center gap-1.5"
-                >
-                  <Trash2 className="w-4 h-4" />
-                  <span>Reject & Purge</span>
-                </button>
-              </div>
+                    <button
+                      type="button"
+                      onClick={() => handleDecision('rejected')}
+                      disabled={actionLoading}
+                      className="py-3 px-4 rounded-xl border border-[#ef4444]/60 text-[#fca5a5] font-semibold text-xs hover:bg-[#ef4444]/10 transition-colors cursor-pointer text-center flex items-center justify-center gap-1.5"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                      <span>Reject & Purge</span>
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <div className="p-4 rounded-2xl bg-[#0d1916] border border-[#1c3631] text-xs text-[#94a3b8] flex items-center justify-between">
+                  <span>This submission has already been reviewed ({selectedSub.status}).</span>
+                  <span className="font-semibold text-white">
+                    {selectedSub.reviewedAt ? new Date(selectedSub.reviewedAt).toLocaleDateString() : 'Reviewed'}
+                  </span>
+                </div>
+              )}
 
               {/* Audit Log disclaimer */}
               <p className="text-xs text-[#94a3b8] leading-relaxed pt-1">
