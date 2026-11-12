@@ -1,0 +1,123 @@
+'use client';
+
+import React, { createContext, useContext, useState, useEffect } from 'react';
+import { User, UserProfile, Consultation, FavoriteItem } from '@/lib/types';
+
+interface AppContextType {
+  user: User | null;
+  profile: UserProfile | null;
+  consultations: Consultation[];
+  favorites: FavoriteItem[];
+  isAdminMode: boolean;
+  setIsAdminMode: (admin: boolean) => void;
+  setUser: (user: User | null) => void;
+  refreshUserData: () => Promise<void>;
+  refreshConsultations: () => Promise<void>;
+  refreshFavorites: () => Promise<void>;
+  logout: () => void;
+}
+
+const AppContext = createContext<AppContextType | undefined>(undefined);
+
+export function AppProvider({ children }: { children: React.ReactNode }) {
+  const [user, setUser] = useState<User | null>({
+    id: 'u-1',
+    email: 'michael@example.com',
+    fullName: 'Michael Tekle',
+    role: 'user',
+    isVerified: true,
+    createdAt: '2026-10-15T09:00:00Z',
+  });
+
+  const [profile, setProfile] = useState<UserProfile | null>({
+    userId: 'u-1',
+    fullName: 'Michael Tekle',
+    shoeSize: '42',
+    budgetFrom: 1500,
+    budgetTo: 4000,
+    footWidth: 'regular',
+    archType: 'medium',
+    activities: ['Walking', 'Casual'],
+    preferredBrands: ['Nike', 'Adidas', 'Anbessa']
+  });
+
+  const [consultations, setConsultations] = useState<Consultation[]>([]);
+  const [favorites, setFavorites] = useState<FavoriteItem[]>([]);
+  const [isAdminMode, setIsAdminMode] = useState<boolean>(false);
+
+  const refreshUserData = async () => {
+    try {
+      const res = await fetch(`/api/auth/me?userId=${user?.id || 'u-1'}`);
+      if (res.ok) {
+        const data = await res.json();
+        setUser(data.user);
+        setProfile(data.profile);
+      }
+    } catch (e) {
+      console.error('Failed to load user', e);
+    }
+  };
+
+  const refreshConsultations = async () => {
+    try {
+      const res = await fetch(`/api/consultations?userId=${user?.id || 'u-1'}`);
+      if (res.ok) {
+        const data = await res.json();
+        setConsultations(data.consultations || []);
+      }
+    } catch (e) {
+      console.error('Failed to load consultations', e);
+    }
+  };
+
+  const refreshFavorites = async () => {
+    try {
+      const res = await fetch(`/api/favorites?userId=${user?.id || 'u-1'}`);
+      if (res.ok) {
+        const data = await res.json();
+        setFavorites(data.favorites || []);
+      }
+    } catch (e) {
+      console.error('Failed to load favorites', e);
+    }
+  };
+
+  const logout = () => {
+    setUser(null);
+    setProfile(null);
+    window.location.href = '/signed-out';
+  };
+
+  useEffect(() => {
+    refreshConsultations();
+    refreshFavorites();
+  }, [user]);
+
+  return (
+    <AppContext.Provider
+      value={{
+        user,
+        profile,
+        consultations,
+        favorites,
+        isAdminMode,
+        setIsAdminMode,
+        setUser,
+        refreshUserData,
+        refreshConsultations,
+        refreshFavorites,
+        logout
+      }}
+    >
+      {children}
+    </AppContext.Provider>
+  );
+}
+
+export function useApp() {
+  const context = useContext(AppContext);
+  if (!context) {
+    throw new Error('useApp must be used within an AppProvider');
+  }
+  return context;
+}

@@ -1,0 +1,21 @@
+{
+  "name": "smart-shoe-advisor-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Smart Shoe Advisor - AI-powered decision support for shoe discovery and authenticity evaluation",
+  "scripts": {
+    "dev": "npm --prefix web run dev",
+    "build": "npm --prefix web run build",
+    "start": "npm --prefix web run start",
+    "test": "npm --prefix web test",
+    "lint": "npm --prefix web run lint"
+  },
+  "keywords": [
+    "shoe-advisor",
+    "nextjs",
+    "gemini-ai",
+    "decision-support"
+  ],
+  "author": "Smart Shoe Advisor Team",
+  "license": "MIT"
+}
