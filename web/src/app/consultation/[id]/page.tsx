@@ -206,8 +206,20 @@ function ConsultationDiscoveryContent() {
                           >
                             <div className="flex items-start justify-between gap-4">
                               <div className="flex items-start gap-4">
-                                <div className="w-14 h-14 rounded-xl bg-[#e6f4f1] flex items-center justify-center shrink-0">
-                                  <ShoeSilhouette color="#0d473f" className="w-10 h-5" />
+                                <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl bg-[#e6f4f1] border border-[#e8e4dc] overflow-hidden flex items-center justify-center shrink-0 shadow-2xs">
+                                  {rec.imageUrl ? (
+                                    <img
+                                      src={rec.imageUrl}
+                                      alt={rec.title}
+                                      className="w-full h-full object-cover"
+                                      onError={(e) => {
+                                        // Fallback if external image fails
+                                        (e.target as HTMLElement).style.display = 'none';
+                                      }}
+                                    />
+                                  ) : (
+                                    <ShoeSilhouette color="#0d473f" className="w-10 h-5" />
+                                  )}
                                 </div>
                                 <div>
                                   <h3 className="font-bold text-base text-[#111827]">

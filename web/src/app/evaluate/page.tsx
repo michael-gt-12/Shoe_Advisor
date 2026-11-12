@@ -1,15 +1,17 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useApp } from '@/context/AppContext';
 import { ShoeAngle, UploadedPhoto } from '@/lib/types';
-import { Upload, Plus, X, AlertCircle, CheckCircle2, Loader2, Image as ImageIcon } from 'lucide-react';
+import { Upload, Plus, X, AlertCircle, CheckCircle2, Loader2, Image as ImageIcon, Sparkles } from 'lucide-react';
 import { ShoeSilhouette } from '@/components/ui/ShoeLogo';
 
 export default function EvaluateInputPage() {
   const router = useRouter();
   const { user, refreshConsultations } = useApp();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [activeAngleForUpload, setActiveAngleForUpload] = useState<ShoeAngle | null>(null);
 
   const [brand, setBrand] = useState('Gucci / Loafer Style');
   const [model, setModel] = useState('Leather Loafer Classic');
@@ -17,7 +19,7 @@ export default function EvaluateInputPage() {
   const [whereBought, setWhereBought] = useState('Bole Boutique shop');
   const [notes, setNotes] = useState('Seller claims authentic Italian imported deadstock');
 
-  // Pre-seed 3 angles matching Page 5 design: Side view, Sole, Label/tag
+  // Pre-seed sample photos matching Page 5 design, but allow replacing with real uploads
   const [photos, setPhotos] = useState<UploadedPhoto[]>([
     {
       id: 'p-1',
@@ -49,7 +51,9 @@ export default function EvaluateInputPage() {
   ]);
 
   const [loading, setLoading] = useState(false);
+  const [uploadingAngle, setUploadingAngle] = useState<ShoeAngle | null>(null);
   const [error, setError] = useState('');
+  const [uploadNotice, setUploadNotice] = useState('');
 
   const angles: { key: ShoeAngle; label: string }[] = [
     { key: 'side', label: 'Side view' },
@@ -60,33 +64,85 @@ export default function EvaluateInputPage() {
     { key: 'box', label: 'Box' },
   ];
 
-  const handleSimulateAddPhoto = (angle: ShoeAngle) => {
-    const existingIndex = photos.findIndex(p => p.angle === angle);
-    const sampleUrls: Record<ShoeAngle, string> = {
-      side: 'https://images.unsplash.com/photo-1549298916-b41d501d3772?w=600&auto=format&fit=crop&q=80',
-      sole: 'https://images.unsplash.com/photo-1595950653106-6c9ebd614d3a?w=600&auto=format&fit=crop&q=80',
-      label: 'https://images.unsplash.com/photo-1533867617858-e7b97e060509?w=600&auto=format&fit=crop&q=80',
-      heel: 'https://images.unsplash.com/photo-1560769629-975ec94e6a86?w=600&auto=format&fit=crop&q=80',
-      top: 'https://images.unsplash.com/photo-1584735935682-2f2b69dff9d2?w=600&auto=format&fit=crop&q=80',
-      box: 'https://images.unsplash.com/photo-1525966222134-fcfa99b8ae77?w=600&auto=format&fit=crop&q=80',
-    };
+  const triggerFileUpload = (angle: ShoeAngle) => {
+    setActiveAngleForUpload(angle);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+      fileInputRef.current.click();
+    }
+  };
 
-    const newPhoto: UploadedPhoto = {
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !activeAngleForUpload) return;
+
+    const angle = activeAngleForUpload;
+    const tempUrl = URL.createObjectURL(file);
+
+    // Add temporary loading card
+    const tempPhoto: UploadedPhoto = {
       id: `p-${Date.now()}`,
       angle,
-      url: sampleUrls[angle],
-      name: `${angle}_photo.jpg`,
-      sizeBytes: 1600000,
-      status: 'uploaded',
-      progressPercent: 100
+      url: tempUrl,
+      name: file.name,
+      sizeBytes: file.size,
+      status: 'uploading',
+      progressPercent: 50,
     };
 
-    if (existingIndex >= 0) {
-      const updated = [...photos];
-      updated[existingIndex] = newPhoto;
-      setPhotos(updated);
-    } else {
-      setPhotos([...photos, newPhoto]);
+    setPhotos(prev => {
+      const idx = prev.findIndex(p => p.angle === angle);
+      if (idx >= 0) {
+        const copy = [...prev];
+        copy[idx] = tempPhoto;
+        return copy;
+      }
+      return [...prev, tempPhoto];
+    });
+
+    setUploadingAngle(angle);
+    setError('');
+
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('angle', angle);
+
+      const res = await fetch('/api/upload', {
+        method: 'POST',
+        body: formData,
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Upload failed');
+      }
+
+      if (data.notice) {
+        setUploadNotice(data.notice);
+      }
+
+      setPhotos(prev => {
+        return prev.map(p => {
+          if (p.angle === angle) {
+            return {
+              ...p,
+              url: data.url,
+              status: 'uploaded',
+              progressPercent: 100,
+              sizeBytes: data.sizeBytes || file.size,
+            };
+          }
+          return p;
+        });
+      });
+    } catch (err: any) {
+      console.error('Photo upload error:', err);
+      setError(`Failed to upload ${angle} photo: ${err.message}`);
+      setPhotos(prev => prev.filter(p => p.angle !== angle));
+    } finally {
+      setUploadingAngle(null);
+      setActiveAngleForUpload(null);
     }
   };
 
@@ -160,6 +216,15 @@ export default function EvaluateInputPage() {
 
   return (
     <div className="space-y-6 pb-12">
+      {/* Hidden file input */}
+      <input
+        type="file"
+        ref={fileInputRef}
+        onChange={handleFileChange}
+        accept="image/jpeg,image/png,image/webp,image/jpg"
+        className="hidden"
+      />
+
       {/* Header (Web design Page 5) */}
       <div>
         <div className="flex items-center gap-3">
@@ -182,23 +247,39 @@ export default function EvaluateInputPage() {
         </div>
       )}
 
+      {uploadNotice && (
+        <div className="p-3.5 rounded-xl bg-[#f0fdf4] border border-[#bbf7d0] text-[#166534] text-xs flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 shrink-0 text-[#16a34a]" />
+          <span>{uploadNotice}</span>
+        </div>
+      )}
+
       {/* 2-Column Layout: Photos & Details Form */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
         {/* Left Card: Photos */}
         <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#e8e4dc] shadow-2xs space-y-6">
-          <h2 className="text-xl font-bold text-[#111827]">Photos</h2>
+          <div className="flex items-center justify-between">
+            <h2 className="text-xl font-bold text-[#111827]">Photos</h2>
+            <span className="text-xs text-[#6b7280]">
+              Cloudinary Storage Ready
+            </span>
+          </div>
 
-          {/* Drag & drop banner */}
+          {/* Upload banner */}
           <div
-            onClick={() => handleSimulateAddPhoto('heel')}
-            className="border-2 border-dashed border-[#b8d4cf] hover:border-[#0d473f] bg-[#f7fbf9] rounded-2xl p-6 text-center cursor-pointer transition-colors"
+            onClick={() => {
+              // Pick the next unuploaded angle
+              const nextUnuploaded = angles.find(a => !photos.some(p => p.angle === a.key));
+              triggerFileUpload(nextUnuploaded ? nextUnuploaded.key : 'side');
+            }}
+            className="border-2 border-dashed border-[#b8d4cf] hover:border-[#0d473f] bg-[#f7fbf9] rounded-2xl p-6 text-center cursor-pointer transition-colors group"
           >
-            <Upload className="w-6 h-6 text-[#0d473f] mx-auto mb-2" />
+            <Upload className="w-6 h-6 text-[#0d473f] mx-auto mb-2 group-hover:scale-110 transition-transform" />
             <p className="text-sm font-bold text-[#111827]">
-              Drag photos here or browse
+              Click to choose shoe photos from your device
             </p>
             <p className="text-xs text-[#6b7280] mt-1">
-              JPG or PNG. Up to 6 photos. Max 10 MB each.
+              JPG or PNG. Up to 6 angles. Securely stored via Cloudinary.
             </p>
           </div>
 
@@ -206,30 +287,48 @@ export default function EvaluateInputPage() {
           <div className="grid grid-cols-3 gap-3">
             {angles.map((ang) => {
               const photo = photos.find(p => p.angle === ang.key);
+              const isUploadingThis = uploadingAngle === ang.key;
 
               if (photo) {
                 return (
                   <div
                     key={ang.key}
-                    className="relative group rounded-2xl border border-[#e8e4dc] overflow-hidden aspect-square bg-[#f9fafb] flex flex-col items-center justify-center p-2 text-center"
+                    className="relative group rounded-2xl border border-[#e8e4dc] overflow-hidden aspect-square bg-[#f9fafb] flex flex-col items-center justify-center p-2 text-center shadow-2xs"
                   >
                     <img
                       src={photo.url}
                       alt={ang.label}
                       className="absolute inset-0 w-full h-full object-cover"
                     />
-                    <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5">
+
+                    {isUploadingThis && (
+                      <div className="absolute inset-0 bg-black/60 flex flex-col items-center justify-center text-white text-xs gap-1 z-10">
+                        <Loader2 className="w-5 h-5 animate-spin" />
+                        <span>Uploading...</span>
+                      </div>
+                    )}
+
+                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2 z-20">
+                      <button
+                        type="button"
+                        onClick={() => triggerFileUpload(ang.key)}
+                        className="p-1.5 rounded-full bg-white text-[#111827] hover:bg-gray-100 text-[10px] font-semibold"
+                        title="Replace photo"
+                      >
+                        Change
+                      </button>
                       <button
                         type="button"
                         onClick={() => handleRemovePhoto(ang.key)}
-                        className="p-1 rounded-full bg-red-600 text-white hover:bg-red-700"
+                        className="p-1.5 rounded-full bg-red-600 text-white hover:bg-red-700"
                         title="Remove"
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>
                     </div>
-                    <div className="absolute bottom-1.5 inset-x-1.5 py-1 px-1.5 bg-black/60 rounded-md backdrop-blur-2xs text-white text-[10px] font-medium truncate">
-                      {ang.label} · Uploaded
+
+                    <div className="absolute bottom-1.5 inset-x-1.5 py-1 px-1.5 bg-black/60 rounded-md backdrop-blur-2xs text-white text-[10px] font-medium truncate z-10">
+                      {ang.label} · {photo.status === 'uploading' ? 'Uploading' : 'Uploaded'}
                     </div>
                   </div>
                 );
@@ -239,11 +338,12 @@ export default function EvaluateInputPage() {
                 <button
                   key={ang.key}
                   type="button"
-                  onClick={() => handleSimulateAddPhoto(ang.key)}
-                  className="rounded-2xl border-2 border-dashed border-[#d1d5db] hover:border-[#0d473f] aspect-square flex flex-col items-center justify-center p-2 text-center cursor-pointer transition-colors bg-white hover:bg-[#fafaf8]"
+                  onClick={() => triggerFileUpload(ang.key)}
+                  className="rounded-2xl border-2 border-dashed border-[#d1d5db] hover:border-[#0d473f] aspect-square flex flex-col items-center justify-center p-2 text-center cursor-pointer transition-colors bg-white hover:bg-[#fafaf8] group"
                 >
-                  <Plus className="w-5 h-5 text-[#9ca3af] mb-1" />
-                  <span className="text-xs font-semibold text-[#4b5563]">{ang.label}</span>
+                  <Plus className="w-5 h-5 text-[#9ca3af] group-hover:text-[#0d473f] mb-1 transition-colors" />
+                  <span className="text-xs font-semibold text-[#4b5563] group-hover:text-[#0d473f]">{ang.label}</span>
+                  <span className="text-[10px] text-[#9ca3af] mt-0.5">Upload photo</span>
                 </button>
               );
             })}
@@ -251,7 +351,7 @@ export default function EvaluateInputPage() {
 
           {/* Status Note Banner */}
           <div className="p-4 rounded-xl bg-[#fef9c3] border border-[#fef08a] text-[#854d0e] text-xs font-medium leading-relaxed">
-            {uploadedCount} of 6 angles added. More angles make the result more reliable.
+            {uploadedCount} of 6 angles added. More angles make the authenticity and build quality analysis more reliable.
           </div>
         </div>
 
@@ -259,104 +359,95 @@ export default function EvaluateInputPage() {
         <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#e8e4dc] shadow-2xs">
           <h2 className="text-xl font-bold text-[#111827] mb-6">Shoe details</h2>
 
-          <form onSubmit={handleAnalyze} className="space-y-4">
+          <form onSubmit={handleAnalyze} className="space-y-5">
             <div>
               <label className="block text-xs font-semibold text-[#374151] mb-1.5">
-                Brand
+                Brand *
               </label>
               <input
                 type="text"
-                placeholder="e.g. [brand]"
                 value={brand}
                 onChange={(e) => setBrand(e.target.value)}
+                placeholder="e.g. Nike, Adidas, Anbessa, Gucci"
+                className="w-full px-4 py-3 rounded-xl border border-[#d1d5db] text-sm text-[#111827] focus:outline-hidden focus:border-[#0d473f]"
                 required
-                className="w-full px-4 py-2.5 rounded-xl border border-[#d1d5db] focus:border-[#0d473f] focus:ring-2 focus:ring-[#0d473f]/20 outline-hidden text-sm font-medium"
               />
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-[#374151] mb-1.5">
-                Model
+                Model name or style *
               </label>
               <input
                 type="text"
-                placeholder="e.g. [model]"
                 value={model}
                 onChange={(e) => setModel(e.target.value)}
+                placeholder="e.g. Air Zoom Pegasus 40, Classic Oxford"
+                className="w-full px-4 py-3 rounded-xl border border-[#d1d5db] text-sm text-[#111827] focus:outline-hidden focus:border-[#0d473f]"
                 required
-                className="w-full px-4 py-2.5 rounded-xl border border-[#d1d5db] focus:border-[#0d473f] focus:ring-2 focus:ring-[#0d473f]/20 outline-hidden text-sm font-medium"
               />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-semibold text-[#374151] mb-1.5">
-                  Price (ETB)
-                </label>
-                <input
-                  type="number"
-                  placeholder="4,200"
-                  value={priceEtb}
-                  onChange={(e) => setPriceEtb(e.target.value)}
-                  required
-                  className="w-full px-4 py-2.5 rounded-xl border border-[#d1d5db] focus:border-[#0d473f] focus:ring-2 focus:ring-[#0d473f]/20 outline-hidden text-sm font-medium"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-[#374151] mb-1.5">
-                  Where bought or listed
-                </label>
-                <input
-                  type="text"
-                  placeholder="Shop or link"
-                  value={whereBought}
-                  onChange={(e) => setWhereBought(e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-xl border border-[#d1d5db] focus:border-[#0d473f] focus:ring-2 focus:ring-[#0d473f]/20 outline-hidden text-sm font-medium"
-                />
-              </div>
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-[#374151] mb-1.5">
-                Anything else?
+                Price you paid or saw (ETB) *
+              </label>
+              <input
+                type="number"
+                value={priceEtb}
+                onChange={(e) => setPriceEtb(e.target.value)}
+                placeholder="e.g. 4200"
+                className="w-full px-4 py-3 rounded-xl border border-[#d1d5db] text-sm text-[#111827] focus:outline-hidden focus:border-[#0d473f]"
+                required
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[#374151] mb-1.5">
+                Where bought or seen (optional)
+              </label>
+              <input
+                type="text"
+                value={whereBought}
+                onChange={(e) => setWhereBought(e.target.value)}
+                placeholder="e.g. Bole boutique, Mercato stall, online seller"
+                className="w-full px-4 py-3 rounded-xl border border-[#d1d5db] text-sm text-[#111827] focus:outline-hidden focus:border-[#0d473f]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[#374151] mb-1.5">
+                Notes, context, or what you're worried about (optional)
               </label>
               <textarea
                 rows={3}
-                placeholder="Condition, seller claims, what worries you"
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                className="w-full px-4 py-2.5 rounded-xl border border-[#d1d5db] focus:border-[#0d473f] focus:ring-2 focus:ring-[#0d473f]/20 outline-hidden text-sm font-medium resize-none"
+                placeholder="e.g. seller claimed deadstock, stitching looks rough"
+                className="w-full px-4 py-3 rounded-xl border border-[#d1d5db] text-sm text-[#111827] focus:outline-hidden focus:border-[#0d473f]"
               />
             </div>
 
-            <div className="pt-2 text-xs text-[#6b7280] leading-relaxed">
-              Photos are analysed by AI and stay private. You can delete them any time.
+            <div className="pt-2">
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full py-3.5 px-6 rounded-xl text-white font-semibold text-sm shadow-sm transition-all hover:opacity-95 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                style={{ backgroundColor: '#bc3e16' }}
+              >
+                {loading ? (
+                  <>
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                    <span>Analyzing shoe with AI...</span>
+                  </>
+                ) : (
+                  <span>Analyze shoe</span>
+                )}
+              </button>
             </div>
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full py-3.5 px-6 rounded-xl text-white font-semibold text-sm transition-all hover:opacity-95 cursor-pointer shadow-sm flex items-center justify-center gap-2 mt-4"
-              style={{ backgroundColor: '#bc3e16' }}
-            >
-              {loading ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Analyzing evidence & stitching...</span>
-                </>
-              ) : (
-                <span>Analyze shoe</span>
-              )}
-            </button>
-
-            <p className="text-center text-xs text-[#9ca3af] mt-2">
-              A typical analysis takes 30 to 60 seconds.
-            </p>
           </form>
         </div>
       </div>
     </div>
   );
 }
-

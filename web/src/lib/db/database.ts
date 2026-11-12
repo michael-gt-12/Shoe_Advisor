@@ -161,6 +161,7 @@ sqlite.exec(`
     typical_activities TEXT NOT NULL, -- JSON array
     build_quality_indicator TEXT NOT NULL,
     verified INTEGER NOT NULL DEFAULT 1,
+    image_url TEXT,
     created_at TEXT NOT NULL
   );
 
@@ -1179,7 +1180,8 @@ export class SqlDatabase {
       referencePriceMax: r.reference_price_max,
       typicalActivities: JSON.parse(r.typical_activities),
       buildQualityIndicator: r.build_quality_indicator,
-      verified: Boolean(r.verified)
+      verified: Boolean(r.verified),
+      imageUrl: r.image_url || undefined
     }));
   }
 

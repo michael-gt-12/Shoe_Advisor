@@ -83,15 +83,17 @@ export function Sidebar() {
 
       {/* Bottom Section */}
       <div className="pt-6 border-t border-[#e8e4dc] space-y-4">
-        {/* Admin Link for testing/reviewing admin console */}
-        <Link
-          href="/admin"
-          onClick={() => setMobileOpen(false)}
-          className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold text-[#0d473f] bg-[#e8f3ef] hover:bg-[#d6eade] transition-colors"
-        >
-          <Shield className="w-3.5 h-3.5" />
-          <span>Switch to Admin Console</span>
-        </Link>
+        {/* Admin Navigation: Only visible when logged in with administrator credentials */}
+        {user?.role === 'admin' && (
+          <Link
+            href="/admin"
+            onClick={() => setMobileOpen(false)}
+            className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-[#0d473f] bg-[#e6f4f1] hover:bg-[#d6eade] border border-[#b8dcd5] transition-colors"
+          >
+            <Shield className="w-4 h-4 text-[#0d473f]" />
+            <span>Admin Dashboard</span>
+          </Link>
+        )}
 
         {/* User Card */}
         <div className="flex items-center gap-3">

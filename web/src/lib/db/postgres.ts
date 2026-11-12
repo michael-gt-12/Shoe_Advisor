@@ -161,6 +161,7 @@ export class PostgresDatabase {
           typical_activities JSONB NOT NULL DEFAULT '[]'::jsonb,
           build_quality_indicator TEXT NOT NULL,
           verified BOOLEAN NOT NULL DEFAULT TRUE,
+          image_url TEXT,
           created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
 
@@ -791,7 +792,8 @@ export class PostgresDatabase {
       referencePriceMax: r.reference_price_max,
       typicalActivities: r.typical_activities || [],
       buildQualityIndicator: r.build_quality_indicator,
-      verified: Boolean(r.verified)
+      verified: Boolean(r.verified),
+      imageUrl: r.image_url || undefined
     }));
   }
 

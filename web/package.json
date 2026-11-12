@@ -10,6 +10,7 @@
     "test": "npx tsx test-scoring.mjs && npx tsx test-api-e2e.mjs"
   },
   "dependencies": {
+    "cloudinary": "^2.11.0",
     "lucide-react": "^1.16.0",
     "next": "16.4.6",
     "pg": "^8.23.1",

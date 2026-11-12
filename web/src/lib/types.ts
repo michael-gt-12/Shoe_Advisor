@@ -51,6 +51,7 @@ export interface ShoeRecommendation {
   priceSource: 'ai_estimate' | 'sourced';
   sourcedSite?: string;
   isSaved?: boolean;
+  imageUrl?: string;
 }
 
 export interface MessageContextState {
@@ -177,6 +178,7 @@ export interface CatalogShoe {
   typicalActivities: string[];
   buildQualityIndicator: string;
   verified: boolean;
+  imageUrl?: string;
 }
 
 export interface SystemHealthItem {

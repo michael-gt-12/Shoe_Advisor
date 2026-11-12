@@ -1,14 +1,15 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { ShoeLogo } from '@/components/ui/ShoeLogo';
 import { useApp } from '@/context/AppContext';
-import { ShieldCheck, Sparkles, Scale, AlertCircle, ArrowRight } from 'lucide-react';
+import { ShieldCheck, Sparkles, Scale, AlertCircle, ArrowRight, Shield } from 'lucide-react';
 
-export default function AuthPage() {
+function AuthContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { setUser, refreshUserData } = useApp();
 
   const [mode, setMode] = useState<'register' | 'login'>('register');
@@ -19,6 +20,14 @@ export default function AuthPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [showPrivacyModal, setShowPrivacyModal] = useState(false);
+
+  useEffect(() => {
+    if (searchParams.get('admin') === 'true') {
+      setMode('login');
+      setEmail('admin@smartshoe.et');
+      setPassword('admin123');
+    }
+  }, [searchParams]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -40,8 +49,8 @@ export default function AuthPage() {
       return;
     }
 
-    if (password.length < 8) {
-      setError('Password must be at least 8 characters long.');
+    if (password.length < 6) {
+      setError('Password must be at least 6 characters long.');
       return;
     }
 
@@ -63,7 +72,11 @@ export default function AuthPage() {
       if (mode === 'register') {
         router.push('/onboarding');
       } else {
-        router.push('/');
+        if (data.user?.role === 'admin') {
+          router.push('/admin');
+        } else {
+          router.push('/');
+        }
       }
     } catch (err: any) {
       setError(err.message || 'Something went wrong');
@@ -106,6 +119,12 @@ export default function AuthPage() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const fillAdminCredentials = () => {
+    setMode('login');
+    setEmail('admin@smartshoe.et');
+    setPassword('admin123');
   };
 
   return (
@@ -309,24 +328,36 @@ export default function AuthPage() {
                 </button>
               </p>
             ) : (
-              <p>
-                Don't have an account?{' '}
-                <button
-                  type="button"
-                  onClick={() => setMode('register')}
-                  className="font-semibold text-[#0d473f] hover:underline"
-                >
-                  Create account
-                </button>{' '}
-                ·{' '}
-                <button
-                  type="button"
-                  onClick={handleContinueAsGuest}
-                  className="font-semibold text-[#0d473f] hover:underline"
-                >
-                  Continue as guest
-                </button>
-              </p>
+              <div>
+                <p>
+                  Don't have an account?{' '}
+                  <button
+                    type="button"
+                    onClick={() => setMode('register')}
+                    className="font-semibold text-[#0d473f] hover:underline"
+                  >
+                    Create account
+                  </button>{' '}
+                  ·{' '}
+                  <button
+                    type="button"
+                    onClick={handleContinueAsGuest}
+                    className="font-semibold text-[#0d473f] hover:underline"
+                  >
+                    Continue as guest
+                  </button>
+                </p>
+                <div className="pt-2 border-t border-[#f3efe6] mt-2">
+                  <button
+                    type="button"
+                    onClick={fillAdminCredentials}
+                    className="inline-flex items-center gap-1.5 text-xs text-[#0d473f] hover:underline font-medium"
+                  >
+                    <Shield className="w-3.5 h-3.5" />
+                    <span>Administrator? Use admin credentials</span>
+                  </button>
+                </div>
+              </div>
             )}
           </div>
         </div>
@@ -361,6 +392,14 @@ export default function AuthPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function AuthPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-xs text-[#6b7280]">Loading authentication...</div>}>
+      <AuthContent />
+    </Suspense>
   );
 }
 

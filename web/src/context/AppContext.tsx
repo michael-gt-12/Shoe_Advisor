@@ -20,14 +20,35 @@ interface AppContextType {
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<User | null>({
-    id: 'u-1',
-    email: 'michael@example.com',
-    fullName: 'Michael Tekle',
-    role: 'user',
-    isVerified: true,
-    createdAt: '2026-10-15T09:00:00Z',
+  const [user, setUserState] = useState<User | null>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const stored = localStorage.getItem('shoe_advisor_user');
+        if (stored) return JSON.parse(stored);
+      } catch (e) {}
+    }
+    return {
+      id: 'u-1',
+      email: 'michael@example.com',
+      fullName: 'Michael Tekle',
+      role: 'user',
+      isVerified: true,
+      createdAt: '2026-10-15T09:00:00Z',
+    };
   });
+
+  const setUser = (newUser: User | null) => {
+    setUserState(newUser);
+    if (typeof window !== 'undefined') {
+      try {
+        if (newUser) {
+          localStorage.setItem('shoe_advisor_user', JSON.stringify(newUser));
+        } else {
+          localStorage.removeItem('shoe_advisor_user');
+        }
+      } catch (e) {}
+    }
+  };
 
   const [profile, setProfile] = useState<UserProfile | null>({
     userId: 'u-1',

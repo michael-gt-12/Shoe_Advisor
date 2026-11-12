@@ -42,3 +42,4 @@ try {
   console.error('Connection failed:', err.message);
   process.exit(1);
 }
+
