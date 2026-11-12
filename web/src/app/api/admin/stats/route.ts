@@ -5,3 +5,4 @@ export async function GET() {
   const stats = db.getAdminStats();
   return NextResponse.json({ stats });
 }
+

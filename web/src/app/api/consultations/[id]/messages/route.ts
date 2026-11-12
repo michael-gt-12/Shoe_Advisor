@@ -66,3 +66,4 @@ export async function POST(
     return NextResponse.json({ error: err.message || 'Failed to process message' }, { status: 500 });
   }
 }
+

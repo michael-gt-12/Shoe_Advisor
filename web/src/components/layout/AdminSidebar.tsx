@@ -144,3 +144,4 @@ export function AdminSidebar({ pendingCount = 7 }: { pendingCount?: number }) {
     </>
   );
 }
+

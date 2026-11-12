@@ -218,3 +218,4 @@ export interface FeedbackSubmission {
   isHelpful: boolean;
   createdAt: string;
 }
+

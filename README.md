@@ -129,3 +129,4 @@ GEMINI_API_KEY=your_google_gemini_api_key_here
 ```
 
 *(Note: When no API key is configured, the application automatically uses the built-in domain-aware reasoning engine, allowing complete end-to-end testing without external API dependencies.)*
+

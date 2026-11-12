@@ -5,3 +5,4 @@ export async function GET() {
   const auditLogs = db.getAuditLogs();
   return NextResponse.json({ auditLogs });
 }
+

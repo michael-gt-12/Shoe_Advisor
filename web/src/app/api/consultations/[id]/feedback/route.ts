@@ -22,3 +22,4 @@ export async function POST(
     return NextResponse.json({ error: err.message || 'Feedback recording failed' }, { status: 500 });
   }
 }
+

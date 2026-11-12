@@ -31,3 +31,4 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: err.message || 'Failed to update submission' }, { status: 500 });
   }
 }
+

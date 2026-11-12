@@ -5,3 +5,4 @@ export async function GET() {
   const feedback = db.getFeedbackList();
   return NextResponse.json({ feedback });
 }
+

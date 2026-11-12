@@ -5,3 +5,4 @@ export async function GET() {
   const catalog = db.getCatalog();
   return NextResponse.json({ catalog });
 }
+

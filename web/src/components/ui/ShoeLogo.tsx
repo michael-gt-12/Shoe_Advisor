@@ -46,3 +46,4 @@ export function ShoeSilhouette({ color = '#0d473f', className = 'w-12 h-6' }: { 
     </svg>
   );
 }
+

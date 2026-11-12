@@ -49,3 +49,4 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ error: err.message || 'Failed to remove favorite' }, { status: 500 });
   }
 }
+

@@ -45,3 +45,4 @@ export async function DELETE(
     message: 'Consultation, uploaded photos, and related evaluation records deleted permanently.'
   });
 }
+

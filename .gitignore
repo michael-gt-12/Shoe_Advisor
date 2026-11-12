@@ -21,3 +21,8 @@ srs_dump.txt
 # OS metadata
 .DS_Store
 Thumbs.db
+
+# SQLite temporary lock files
+*.db-journal
+*.db-wal
+*.db-shm

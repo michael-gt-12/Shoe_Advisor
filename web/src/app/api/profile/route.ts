@@ -19,3 +19,4 @@ export async function PUT(request: Request) {
     return NextResponse.json({ error: err.message || 'Profile update failed' }, { status: 500 });
   }
 }
+
