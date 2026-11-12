@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { ShoeLogo } from '../ui/ShoeLogo';
@@ -8,13 +8,20 @@ import { useApp } from '@/context/AppContext';
 import { LayoutDashboard, Users, BookOpen, Clock, MessageSquare, Cpu, FileText, ArrowLeft, LogOut, Menu, X } from 'lucide-react';
 
 export function AdminSidebar({ pendingCount }: { pendingCount?: number }) {
+  const [mounted, setMounted] = useState(false);
   const pathname = usePathname();
   const router = useRouter();
-  const { user, logout, pendingModelCount, isHydrated } = useApp();
+  const { user, logout, pendingModelCount } = useApp();
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  // Use live count from AppContext unless explicitly overridden
-  const activePending = pendingCount !== undefined ? pendingCount : pendingModelCount;
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  // Use live count from AppContext once mounted
+  const activePending = mounted
+    ? (pendingCount !== undefined ? pendingCount : pendingModelCount)
+    : 0;
 
   const navItems = [
     { label: 'Dashboard', href: '/admin', icon: LayoutDashboard },
@@ -92,11 +99,11 @@ export function AdminSidebar({ pendingCount }: { pendingCount?: number }) {
             className="w-9 h-9 rounded-full bg-[#bc3e16] text-white flex items-center justify-center font-bold text-sm shrink-0"
             suppressHydrationWarning
           >
-            {isHydrated && user?.fullName ? user.fullName[0].toUpperCase() : 'A'}
+            {mounted && user?.fullName ? user.fullName[0].toUpperCase() : 'A'}
           </div>
           <div className="min-w-0 flex-1">
             <p className="font-semibold text-sm text-white truncate" suppressHydrationWarning>
-              {isHydrated && user?.fullName ? user.fullName : 'Admin User'}
+              {mounted && user?.fullName ? user.fullName : 'Admin User'}
             </p>
             <p className="text-xs text-[#94a3b8] truncate">
               Administrator

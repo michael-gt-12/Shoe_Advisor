@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { ShoeLogo } from '../ui/ShoeLogo';
@@ -8,10 +8,15 @@ import { useApp } from '@/context/AppContext';
 import { Home, Clock, Heart, User, Plus, Shield, LogOut, Menu, X } from 'lucide-react';
 
 export function Sidebar() {
+  const [mounted, setMounted] = useState(false);
   const pathname = usePathname();
   const router = useRouter();
-  const { user, logout, isHydrated } = useApp();
+  const { user, logout } = useApp();
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const navItems = [
     { label: 'Home', href: '/', icon: Home },
@@ -84,7 +89,7 @@ export function Sidebar() {
       {/* Bottom Section */}
       <div className="pt-6 border-t border-[#e8e4dc] space-y-4">
         {/* Admin Navigation: Only visible when logged in with administrator credentials */}
-        {isHydrated && user?.role === 'admin' && (
+        {mounted && user?.role === 'admin' && (
           <Link
             href="/admin"
             onClick={() => setMobileOpen(false)}
@@ -101,14 +106,14 @@ export function Sidebar() {
             className="w-10 h-10 rounded-full bg-[#0d473f] text-white flex items-center justify-center font-bold text-base shadow-xs shrink-0"
             suppressHydrationWarning
           >
-            {isHydrated && user?.fullName ? user.fullName[0].toUpperCase() : 'M'}
+            {mounted && user?.fullName ? user.fullName[0].toUpperCase() : 'M'}
           </div>
           <div className="min-w-0 flex-1">
             <p className="font-semibold text-sm text-[#111827] truncate" suppressHydrationWarning>
-              {isHydrated && user?.fullName ? user.fullName : 'Michael Tekle'}
+              {mounted && user?.fullName ? user.fullName : 'Michael Tekle'}
             </p>
             <p className="text-xs text-[#6b7280] truncate" suppressHydrationWarning>
-              {isHydrated
+              {mounted
                 ? (user?.role === 'admin' ? 'Administrator' : user?.role === 'guest' ? 'Guest session' : 'Registered user')
                 : 'Registered user'}
             </p>
